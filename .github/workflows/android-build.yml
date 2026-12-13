@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-build-${{ github.ref }}
@@ -33,16 +33,40 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
-      - name: Build debug APK
+      # Google TV build: keeps the accessibility service (overlay + mic key)
+      - name: Build TV APK
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.9'
           arguments: --no-daemon --stacktrace assembleDebug
 
+      - name: Save TV APK
+        run: mkdir out && cp app/build/outputs/apk/debug/app-debug.apk out/mitv-tv.apk
+
+      # Phone build: Play Protect can block sideloaded apps that declare accessibility
+      - name: Remove accessibility service
+        run: sed -i '/<service$/,/<\/service>/d' app/src/main/AndroidManifest.xml
+
+      - name: Build phone APK
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: '8.9'
+          arguments: --no-daemon --stacktrace assembleDebug
+
+      - name: Save phone APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk out/mitv.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MiTV-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: mitv
+          path: out/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish APKs for direct download
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" out/*.apk --title "MiHD GGTV build ${{ github.run_number }}" --notes "mitv.apk: phone. mitv-tv.apk: Google TV."
