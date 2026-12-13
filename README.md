@@ -21,7 +21,15 @@ These are observations from APK strings, not proof of the full runtime flow. The
 
 The supplied MiTV file is an APK, not its Android Studio source project. This repository is therefore a clean migration/prototype scaffold, **not yet a rebuilt copy of the existing MiTV application**. Existing IPTV screens, playlist parsing, player logic, assets, and settings must be ported from the original source (or carefully recovered from the APK) before replacing the installed app.
 
-## Build
+## Build with GitHub Actions
+
+The workflow at `.github/workflows/android-build.yml` builds the debug APK automatically when code is pushed to `main` or `master`, on pull requests targeting those branches, or when started manually.
+
+To run it manually: open the repository on GitHub → **Actions** → **Android APK Build** → **Run workflow**. After a successful run, open the workflow run and download the **MiTV-debug-apk** artifact. The APK inside is `app-debug.apk`.
+
+The workflow uses JDK 17, Android SDK, and Gradle 8.9. The Android Gradle Plugin is pinned to 8.7.3 in the project.
+
+## Local build
 
 Open this folder in Android Studio with JDK 17 and Android SDK 35, then build the `app` debug variant.
 
