@@ -3,6 +3,8 @@ package com.mhd.tivi.voice
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 
 object Commands {
     private val youtube = Regex("^(?:(?:mở|tìm kiếm|tìm|xem)\\s+)?(.*?)\\s*(?:trên\\s+)?youtube\\s*(.*)$")
@@ -28,6 +30,45 @@ object Commands {
             if (i >= 0) return start(c, Intent(c, PlayerActivity::class.java).putExtra("index", i))
         }
         return !text.contains("kênh") && openApp(c, target)
+    }
+
+    private const val TIZEN = "io.gh.reisxd.tizentube.cobalt"
+
+    /** Channel -> our player, app name -> open it, anything else -> TizenTube search. */
+    fun fromAssistant(c: Context, spoken: String): String? {
+        val text = spoken.lowercase().trim().trimEnd('.', '?', '!')
+        if (text.isEmpty()) return null
+        fun viaRun() = if (run(c, text)) "Đang mở…" else null
+        if (text.startsWith("mở ứng dụng") || (text.contains(" trên ") && !text.endsWith("youtube") &&
+                !text.endsWith("tizentube"))) return viaRun()
+        val target = text.replace(prefix, "")
+        var i = Channels.find(c, target)
+        if (i < 0 && text.contains("kênh")) i = (target.removePrefix("số ").toIntOrNull() ?: 0) - 1
+        val channel = Channels.list(c).getOrNull(i)
+        if (channel != null) {
+            start(c, Intent(c, PlayerActivity::class.java).putExtra("index", i))
+            return "Đang mở ${channel.name}"
+        }
+        val pm = c.packageManager
+        val isApp = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
+            .any { normalize(it.loadLabel(pm).toString()) == normalize(target) }
+        if (target == "youtube" || target == "tizentube") {
+            val open = c.packageManager.getLeanbackLaunchIntentForPackage(TIZEN)
+                ?: c.packageManager.getLaunchIntentForPackage(TIZEN)
+            return if (open != null && start(c, open)) "Đang mở TizenTube" else viaRun()
+        }
+        if (isApp) return viaRun()
+        val query = text.replace(Regex("^(tìm kiếm|tìm|mở|xem|bật)\\s+"), "")
+            .replace(Regex("\\s*(trên )?(youtube|tizentube)$"), "")
+        val search = Intent(Intent.ACTION_VIEW,
+            Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(query)))
+            .setClassName(TIZEN, "dev.cobalt.app.MainActivity")
+        val later = Handler(Looper.getMainLooper())
+        if (!start(c, search)) return "Chưa cài TizenTube"
+        // TizenTube drops the link on a cold start, so send it once more
+        later.postDelayed({ start(c, search) }, 6000)
+        return "Tìm trên TizenTube: $query"
     }
 
     private fun start(c: Context, i: Intent) =

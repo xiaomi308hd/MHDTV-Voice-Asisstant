@@ -1,6 +1,7 @@
 package com.mhd.tivi.voice
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
@@ -51,7 +52,13 @@ class VoicePanel(private val service: AccessibilityService) : RecognitionListene
 
     private fun listen() {
         if (!SpeechRecognizer.isRecognitionAvailable(service)) return finish("Không có dịch vụ nhận dạng giọng nói")
-        recognizer = SpeechRecognizer.createSpeechRecognizer(service).also {
+        // Google TV's own engine (Katniss) without opening the Assistant screen
+        val katniss = service.packageManager
+            .queryIntentServices(Intent("android.speech.RecognitionService"), 0)
+            .firstOrNull { it.serviceInfo.packageName == "com.google.android.katniss" }
+            ?.serviceInfo?.let { ComponentName(it.packageName, it.name) }
+        recognizer = (if (katniss != null) SpeechRecognizer.createSpeechRecognizer(service, katniss)
+        else SpeechRecognizer.createSpeechRecognizer(service)).also {
             it.setRecognitionListener(this)
             it.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -65,8 +72,12 @@ class VoicePanel(private val service: AccessibilityService) : RecognitionListene
     private var heard = ""
 
     private fun execute(spoken: String) {
-        if (Commands.run(service, spoken)) hide()
-        else finish("Không tìm thấy: $spoken")
+        val message = Commands.fromAssistant(service, spoken)
+        if (message == null) finish("Không tìm thấy: $spoken") else finish(message)
+    }
+
+    fun stop() {
+        recognizer?.stopListening()
     }
 
     fun hide() {

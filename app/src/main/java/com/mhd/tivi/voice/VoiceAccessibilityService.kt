@@ -1,15 +1,13 @@
 package com.mhd.tivi.voice
 
 import android.accessibilityservice.AccessibilityService
-import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
-/** Catches the remote mic key and covers Google TV's assistant with our overlay. */
+/** VietmiTV approach: take the mic key and listen ourselves, so no text scraping. */
 class VoiceAccessibilityService : AccessibilityService() {
     private var panel: VoicePanel? = null
-    private var lastTakeover = 0L
 
     override fun onServiceConnected() {
         instance = this
@@ -20,32 +18,23 @@ class VoiceAccessibilityService : AccessibilityService() {
         panel?.show(delayMs)
     }
 
-    // Fallback for remotes whose mic key never reaches onKeyEvent.
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.packageName?.toString() != ASSISTANT_PACKAGE) return
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastTakeover < 3000) return
-        lastTakeover = now
-        performGlobalAction(GLOBAL_ACTION_BACK) // close it so the mic is released
-        showPanel(600)
-    }
-
     override fun onKeyEvent(event: KeyEvent): Boolean {
         Log.d("MiTVVoice", "key=${event.keyCode} action=${event.action}")
-        val mic = event.keyCode == KeyEvent.KEYCODE_ASSIST ||
-            event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST ||
+        val mic = event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST ||
+            event.keyCode == KeyEvent.KEYCODE_ASSIST ||
             event.keyCode == KeyEvent.KEYCODE_SEARCH
-        val back = event.keyCode == KeyEvent.KEYCODE_BACK && panel?.isShowing == true
-        if (!mic && !back) return false
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            if (mic) {
-                lastTakeover = SystemClock.elapsedRealtime()
-                showPanel()
-            } else panel?.hide()
+        if (!mic) {
+            if (event.keyCode != KeyEvent.KEYCODE_BACK || panel?.isShowing != true) return false
+            if (event.action == KeyEvent.ACTION_UP) panel?.hide()
+            return true
         }
-        return true // consume DOWN and UP
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) showPanel()
+        // held like a walkie-talkie: releasing ends the sentence
+        if (event.action == KeyEvent.ACTION_UP && event.eventTime - event.downTime > 600) panel?.stop()
+        return true
     }
 
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
@@ -55,7 +44,6 @@ class VoiceAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        private const val ASSISTANT_PACKAGE = "com.google.android.katniss"
         var instance: VoiceAccessibilityService? = null
             private set
     }
