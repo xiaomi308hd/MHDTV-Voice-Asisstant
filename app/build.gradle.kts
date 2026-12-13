@@ -11,8 +11,8 @@ android {
         applicationId = "com.mhd.tivi"
         minSdk = 23
         targetSdk = 28
-        versionCode = 1
-        versionName = "1.0.0-voice-prototype"
+        versionCode = 2
+        versionName = "2.0.0"
     }
 
     signingConfigs {
@@ -30,4 +30,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    val media3 = "1.4.1"
+    implementation("androidx.media3:media3-exoplayer:$media3")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3")
+    implementation("androidx.media3:media3-exoplayer-dash:$media3")
+    implementation("androidx.media3:media3-ui:$media3")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("com.github.bumptech.glide:glide:4.16.0")
 }
