@@ -14,7 +14,6 @@ import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.TextView
-import java.text.Normalizer
 
 /** Bottom overlay plus Vietnamese speech capture. */
 class VoicePanel(private val service: AccessibilityService) : RecognitionListener {
@@ -77,25 +76,9 @@ class VoicePanel(private val service: AccessibilityService) : RecognitionListene
         handler.postDelayed({ hide() }, 2000)
     }
 
-    private fun normalize(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "").replace('đ', 'd').replace(Regex("[^a-z0-9+]"), "")
-
-    private fun openApp(spoken: String): Boolean {
-        val wanted = normalize(spoken.lowercase().removePrefix("mở ").removePrefix("ứng dụng "))
-        val pm = service.packageManager
-        val apps = listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER).flatMap {
-            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(it), 0)
-        }
-        val app = apps.firstOrNull { normalize(it.loadLabel(pm).toString()) == wanted } ?: return false
-        val pkg = app.activityInfo.packageName
-        val launch = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg) ?: return false
-        service.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        return true
-    }
-
     override fun onResults(results: Bundle?) {
         val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-        if (openApp(spoken)) hide() else finish("Chưa hỗ trợ lệnh: $spoken")
+        if (Commands.run(service, spoken)) hide() else finish("Chưa hỗ trợ lệnh: $spoken")
     }
     override fun onPartialResults(partialResults: Bundle?) {
         partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()

@@ -26,7 +26,7 @@ class VoiceCaptureActivity : Activity() {
         if (service != null) {
             service.showPanel()
         } else {
-            Toast.makeText(this, "Hãy bật dịch vụ trợ năng MiTV", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Hãy bật dịch vụ trợ năng MiHD GGTV", Toast.LENGTH_LONG).show()
             runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }
         finish()
