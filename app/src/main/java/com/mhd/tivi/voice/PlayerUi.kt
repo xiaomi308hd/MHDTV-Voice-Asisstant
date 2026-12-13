@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
@@ -94,8 +95,18 @@ class PlayerUi(private val activity: Activity, video: View, private val pick: (I
     }
 
     fun changeGroup(step: Int) {
-        group = Math.floorMod(group + step, groups.size)
+        group = (group + step).mod(groups.size)
         fill(-1)
+    }
+
+    fun isOutsidePanel(x: Float) = x > panel.width
+
+    init {
+        // tap the left/right half of the group title to switch group
+        header.setOnTouchListener { v, e ->
+            if (e.action == MotionEvent.ACTION_UP) changeGroup(if (e.x < v.width / 2) -1 else 1)
+            true
+        }
     }
 
     fun closePanel() { panel.visibility = View.GONE }

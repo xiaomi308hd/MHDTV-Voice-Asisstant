@@ -41,8 +41,8 @@ object Commands {
 
     private fun searchApp(c: Context, query: String, app: String): Boolean {
         val pm = c.packageManager
-        val pkg = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
+        val pkg = listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)
+            .flatMap { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(it), 0) }
             .firstOrNull { normalize(it.loadLabel(pm).toString()) == normalize(app) }
             ?.activityInfo?.packageName ?: return false
         val search = Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra("query", query)
@@ -51,7 +51,9 @@ object Commands {
 
     private fun openApp(c: Context, name: String): Boolean {
         val pm = c.packageManager
-        val wanted = if (normalize(name) == "youtube") "com.google.android.youtube.tv" else null
+        val wanted = if (normalize(name) != "youtube") null else
+            listOf("com.google.android.youtube.tv", "com.google.android.youtube")
+                .firstOrNull { pm.getLaunchIntentForPackage(it) != null || pm.getLeanbackLaunchIntentForPackage(it) != null }
         val pkg = wanted ?: listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)
             .flatMap { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(it), 0) }
             .firstOrNull { normalize(it.loadLabel(pm).toString()) == normalize(name) }

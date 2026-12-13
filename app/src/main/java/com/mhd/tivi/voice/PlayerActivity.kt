@@ -11,7 +11,10 @@ import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import android.view.GestureDetector
 import android.view.KeyEvent
+import android.view.MotionEvent
+import kotlin.math.abs
 import android.view.WindowManager
 import android.widget.Toast
 import kotlin.concurrent.thread
@@ -66,7 +69,7 @@ class PlayerActivity : Activity() {
     private fun play() {
         val list = Channels.list(this)
         if (list.isEmpty()) return finish()
-        index = Math.floorMod(index, list.size)
+        index = index.mod(list.size)
         ui.showBar(list[index])
         val channel = list[index]
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
@@ -96,6 +99,29 @@ class PlayerActivity : Activity() {
         hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
         Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
     )
+
+    // Touch: tap = channel list, swipe up/down = change channel
+    private val gestures by lazy {
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                if (!ui.panelOpen) ui.openPanel(index)
+                else if (ui.isOutsidePanel(e.x)) ui.closePanel()
+                return true
+            }
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (ui.panelOpen || abs(vy) < abs(vx)) return false
+                index += if (vy < 0) 1 else -1
+                play()
+                return true
+            }
+        })
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        gestures.onTouchEvent(event)
+        return super.dispatchTouchEvent(event)
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
