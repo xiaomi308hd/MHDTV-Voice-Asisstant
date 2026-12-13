@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
+import kotlin.concurrent.thread
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -24,12 +25,15 @@ class PlayerActivity : Activity() {
     private var player: ExoPlayer? = null
     private lateinit var view: PlayerView
     private var index = 0
+    private lateinit var ui: PlayerUi
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         view = PlayerView(this).apply { useController = false }
-        setContentView(view)
+        ui = PlayerUi(this, view) { picked -> index = picked; play() }
+        setContentView(ui.root)
+        thread { runCatching { Epg.load("https://lichphatsong.io.vn/epg.xml") } }
         index = intent.getIntExtra("index", 0)
     }
 
@@ -63,7 +67,7 @@ class PlayerActivity : Activity() {
         val list = Channels.list(this)
         if (list.isEmpty()) return finish()
         index = Math.floorMod(index, list.size)
-        toast(list[index].name)
+        ui.showBar(list[index])
         val channel = list[index]
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
         channel.options["http-user-agent"]?.let { http.setUserAgent(it) }
@@ -93,13 +97,32 @@ class PlayerActivity : Activity() {
         Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
     )
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> index++
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> index--
-            else -> return super.onKeyDown(keyCode, event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        val key = event.keyCode
+        if (ui.panelOpen) {
+            val step = when (key) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> -1
+                KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                else -> 0
+            }
+            if (step != 0 || key == KeyEvent.KEYCODE_BACK) {
+                if (down) { if (step != 0) ui.changeGroup(step) else ui.closePanel() }
+                return true
+            }
+            return super.dispatchKeyEvent(event)
         }
-        play()
+        val zap = when (key) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> 1
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> -1
+            else -> 0
+        }
+        val open = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER ||
+            key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_MENU
+        if (zap == 0 && !open) return super.dispatchKeyEvent(event)
+        // act on key-up for OK so the same press does not also pick a row
+        if (zap != 0 && down) { index += zap; play() }
+        if (open && !down) ui.openPanel(index)
         return true
     }
 }

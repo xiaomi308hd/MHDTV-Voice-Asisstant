@@ -59,10 +59,18 @@ class VoicePanel(private val service: AccessibilityService) : RecognitionListene
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             })
         }
-        handler.postDelayed({ finish("Hết thời gian chờ") }, 10000)
+        handler.postDelayed({ if (heard.isEmpty()) finish("Hết thời gian chờ") else execute(heard) }, 10000)
+    }
+
+    private var heard = ""
+
+    private fun execute(spoken: String) {
+        if (Commands.run(service, spoken)) hide()
+        else finish("Không tìm thấy: $spoken")
     }
 
     fun hide() {
+        heard = ""
         handler.removeCallbacksAndMessages(null)
         recognizer?.destroy()
         recognizer = null
@@ -78,11 +86,11 @@ class VoicePanel(private val service: AccessibilityService) : RecognitionListene
 
     override fun onResults(results: Bundle?) {
         val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-        if (Commands.run(service, spoken)) hide() else finish("Chưa hỗ trợ lệnh: $spoken")
+        execute(spoken)
     }
     override fun onPartialResults(partialResults: Bundle?) {
         partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-            ?.takeIf { it.isNotBlank() }?.let { view?.text = it }
+            ?.takeIf { it.isNotBlank() }?.let { heard = it; view?.text = it }
     }
     override fun onReadyForSpeech(params: Bundle?) { view?.text = "Đang nghe…" }
     override fun onError(error: Int) = finish("Không nhận được giọng nói (mã $error)")

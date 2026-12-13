@@ -14,12 +14,20 @@ object Commands {
             val query = m.groupValues.drop(1).joinToString(" ").trim()
             return if (query.isEmpty()) openApp(c, "youtube") else searchYouTube(c, query)
         }
+        Regex("^(?:tìm|xem)\\s+(.+?)\\s+trên\\s+(.+)$").find(text)?.let { m ->
+            return searchApp(c, m.groupValues[1], m.groupValues[2])
+        }
         val target = text.replace(prefix, "")
+        Regex("^(?:số\\s+)?(\\d{1,3})$").find(target.removePrefix("số "))?.let { m ->
+            val i = m.groupValues[1].toInt() - 1
+            return i in Channels.list(c).indices &&
+                start(c, Intent(c, PlayerActivity::class.java).putExtra("index", i))
+        }
         if (!text.contains("ứng dụng")) {
             val i = Channels.find(c, target)
             if (i >= 0) return start(c, Intent(c, PlayerActivity::class.java).putExtra("index", i))
         }
-        return openApp(c, target)
+        return !text.contains("kênh") && openApp(c, target)
     }
 
     private fun start(c: Context, i: Intent) =
@@ -29,6 +37,16 @@ object Commands {
         val view = Intent(Intent.ACTION_VIEW,
             Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q)))
         return start(c, Intent(view).setPackage("com.google.android.youtube.tv")) || start(c, view)
+    }
+
+    private fun searchApp(c: Context, query: String, app: String): Boolean {
+        val pm = c.packageManager
+        val pkg = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
+            .firstOrNull { normalize(it.loadLabel(pm).toString()) == normalize(app) }
+            ?.activityInfo?.packageName ?: return false
+        val search = Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra("query", query)
+        return start(c, search) || openApp(c, app)
     }
 
     private fun openApp(c: Context, name: String): Boolean {

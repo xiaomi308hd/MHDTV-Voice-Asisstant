@@ -32,7 +32,7 @@ object Channels {
             if (line.startsWith("#EXTINF")) {
                 name = line.substringAfterLast(',').trim()
                 options.clear()
-                for (attr in listOf("group-title", "tvg-logo"))
+                for (attr in listOf("group-title", "tvg-logo", "tvg-id"))
                     options[attr] = line.substringAfter("$attr=\"", "").substringBefore('"')
             } else if (line.startsWith("#EXTVLCOPT:") || line.startsWith("#KODIPROP:")) {
                 val pair = line.substringAfter(':')
