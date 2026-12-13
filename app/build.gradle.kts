@@ -9,9 +9,9 @@ android {
 
     defaultConfig {
         applicationId = "com.mhd.tivi"
-        minSdk = 23
+        minSdk = 22
         targetSdk = 28
-        versionCode = 3
+        versionCode = 4
         versionName = "2.0.0"
     }
 
